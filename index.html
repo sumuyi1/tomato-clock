@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>番茄钟</title>
+  <style>
+    :root {
+      --bg-1: #f8f4ff;
+      --bg-2: #eaf6ff;
+      --card: rgba(255, 255, 255, 0.82);
+      --text: #2d3340;
+      --muted: #6f7888;
+      --primary: #7f9cf5;
+      --primary-hover: #6e8bf0;
+      --danger: #f38a8a;
+      --danger-hover: #ea7575;
+      --shadow: 0 18px 40px rgba(86, 103, 138, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, var(--bg-1), var(--bg-2));
+    }
+
+    .timer-card {
+      width: min(92vw, 420px);
+      padding: 34px 30px 28px;
+      border-radius: 24px;
+      background: var(--card);
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .time {
+      margin: 24px 0 26px;
+      font-size: clamp(3rem, 12vw, 4.8rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .settings {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .settings input {
+      width: 86px;
+      border: 1px solid rgba(125, 138, 170, 0.35);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.9);
+      outline: none;
+    }
+
+    .settings input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(127, 156, 245, 0.18);
+    }
+
+    .apply {
+      background: #7aa7d9;
+    }
+
+    .apply:hover {
+      background: #6899cf;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.2s ease;
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .start {
+      background: var(--primary);
+    }
+
+    .start:hover {
+      background: var(--primary-hover);
+    }
+
+    .pause {
+      background: #88b7a7;
+    }
+
+    .pause:hover {
+      background: #73a995;
+    }
+
+    .reset {
+      background: var(--danger);
+    }
+
+    .reset:hover {
+      background: var(--danger-hover);
+    }
+  </style>
+</head>
+<body>
+  <main class="timer-card">
+    <h1>番茄钟</h1>
+    <div class="subtitle">专注 25 分钟，从现在开始</div>
+    <div id="time" class="time">25:00</div>
+    <div class="settings">
+      <label for="minutesInput">分钟：</label>
+      <input id="minutesInput" type="number" min="1" max="180" value="25" />
+      <button id="applyBtn" class="apply">应用</button>
+    </div>
+    <div class="controls">
+      <button id="startBtn" class="start">开始</button>
+      <button id="pauseBtn" class="pause">暂停</button>
+      <button id="resetBtn" class="reset">重置</button>
+    </div>
+  </main>
+
+  <script>
+    let currentMinutes = 25;
+    let initialSeconds = currentMinutes * 60;
+    let remainingSeconds = initialSeconds;
+    let timerId = null;
+
+    const timeEl = document.getElementById("time");
+    const minutesInput = document.getElementById("minutesInput");
+    const applyBtn = document.getElementById("applyBtn");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function formatTime(totalSeconds) {
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+    }
+
+    function render() {
+      timeEl.textContent = formatTime(remainingSeconds);
+    }
+
+    function playDoneSound() {
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const notes = [880, 988, 1046];
+
+      notes.forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        const startAt = audioContext.currentTime + index * 0.16;
+
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gainNode.gain.setValueAtTime(0.0001, startAt);
+        gainNode.gain.exponentialRampToValueAtTime(0.18, startAt + 0.03);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.15);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.16);
+      });
+    }
+
+    function applyMinutes() {
+      const minutesValue = Number(minutesInput.value);
+      if (!Number.isInteger(minutesValue) || minutesValue < 1 || minutesValue > 180) {
+        alert("请输入 1 到 180 之间的整数分钟数。");
+        minutesInput.value = String(currentMinutes);
+        return;
+      }
+      currentMinutes = minutesValue;
+      initialSeconds = currentMinutes * 60;
+      resetTimer();
+    }
+
+    function startTimer() {
+      if (timerId !== null) {
+        return;
+      }
+      timerId = setInterval(() => {
+        if (remainingSeconds > 0) {
+          remainingSeconds -= 1;
+          render();
+        } else {
+          clearInterval(timerId);
+          timerId = null;
+          playDoneSound();
+          alert("倒计时结束，休息一下吧！");
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      remainingSeconds = initialSeconds;
+      render();
+    }
+
+    applyBtn.addEventListener("click", applyMinutes);
+    minutesInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        applyMinutes();
+      }
+    });
+    startBtn.addEventListener("click", startTimer);
+    pauseBtn.addEventListener("click", pauseTimer);
+    resetBtn.addEventListener("click", resetTimer);
+
+    render();
+  </script>
+</body>
+</html>
